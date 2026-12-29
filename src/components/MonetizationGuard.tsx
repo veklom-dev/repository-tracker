@@ -48,7 +48,7 @@ const MonetizationGuard = React.memo(function MonetizationGuard({ onGuardStateCh
   const [paths, setPaths] = useState<GuardPath[]>([
     {
       id: 'path_fe_git',
-      repo: 'reprewindai-dev/veklom-frontend',
+      repo: 'veklom-dev/veklom-frontend',
       endpoint: '/git-upload-pack',
       trafficType: 'Cursor IDE & Unidentified AI Agents',
       unmonetizedClones: 19593,
@@ -59,7 +59,7 @@ const MonetizationGuard = React.memo(function MonetizationGuard({ onGuardStateCh
     },
     {
       id: 'path_be_git',
-      repo: 'reprewindai-dev/veklom-byos-backend',
+      repo: 'veklom-dev/veklom-byos-backend',
       endpoint: '/git-upload-pack',
       trafficType: 'GitHub Actions OIDC Runners & Scrapers',
       unmonetizedClones: 6631,
@@ -70,7 +70,7 @@ const MonetizationGuard = React.memo(function MonetizationGuard({ onGuardStateCh
     },
     {
       id: 'path_fe_spec',
-      repo: 'reprewindai-dev/veklom-frontend',
+      repo: 'veklom-dev/veklom-frontend',
       endpoint: '/system_map.md',
       trafficType: 'Autonomous AI Specification Scrapers',
       unmonetizedClones: 3420,
@@ -81,7 +81,7 @@ const MonetizationGuard = React.memo(function MonetizationGuard({ onGuardStateCh
     },
     {
       id: 'path_be_sec',
-      repo: 'reprewindai-dev/veklom-byos-backend',
+      repo: 'veklom-dev/veklom-byos-backend',
       endpoint: '/security/alerts',
       trafficType: 'Automated Dependency Scanners & Bots',
       unmonetizedClones: 1200,
@@ -191,7 +191,7 @@ const MonetizationGuard = React.memo(function MonetizationGuard({ onGuardStateCh
       const res = await fetch('/api/x402/verify-passport', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ path: '/git-upload-pack', repo: 'reprewindai-dev/veklom-frontend' })
+        body: JSON.stringify({ path: '/git-upload-pack', repo: 'veklom-dev/veklom-frontend' })
       });
 
       const data = await res.json();
@@ -218,7 +218,7 @@ const MonetizationGuard = React.memo(function MonetizationGuard({ onGuardStateCh
       const res = await fetch('/api/ops/issue-passports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ count: 1481, repository: 'reprewindai-dev/veklom-frontend' })
+        body: JSON.stringify({ count: 1481, repository: 'veklom-dev/veklom-frontend' })
       });
       const data = await res.json();
       setIssuedPassports(data.sample_issued_passports);
@@ -529,12 +529,12 @@ const MonetizationGuard = React.memo(function MonetizationGuard({ onGuardStateCh
                       veklom-ops-command Implementation Spec
                     </h2>
                     <a
-                      href="https://github.com/reprewindai-dev/veklom-ops-command"
+                      href="https://github.com/veklom-dev/veklom-ops-command"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-xs text-cyan-400 hover:underline flex items-center gap-1 mt-0.5"
                     >
-                      <span>https://github.com/reprewindai-dev/veklom-ops-command</span>
+                      <span>https://github.com/veklom-dev/veklom-ops-command</span>
                       <ExternalLink size={12} />
                     </a>
                   </div>
@@ -664,7 +664,7 @@ const MonetizationGuard = React.memo(function MonetizationGuard({ onGuardStateCh
                 <button
                   onClick={() => {
                     generateAuditPdfReport({
-                      repositoryUrl: 'https://github.com/reprewindai-dev/veklom-frontend',
+                      repositoryUrl: 'https://github.com/veklom-dev/veklom-frontend',
                       totalActivePassports: 1481,
                       totalClones: totalUnmonetized,
                       settledRevenueUsd: totalUnmonetized * 0.002,
@@ -674,7 +674,7 @@ const MonetizationGuard = React.memo(function MonetizationGuard({ onGuardStateCh
                         installation_id: `m2m_client_${(1000 + i).toString(16)}`,
                         deployment_id: `deploy_m2m_${i}`,
                         workspace_id: 'ws_veklom_ops_m2m',
-                        repository: 'reprewindai-dev/veklom-frontend',
+                        repository: 'veklom-dev/veklom-frontend',
                         version: '1.0.0',
                         environment: 'production',
                         token: `x402_pass_secp256k1_${Math.random().toString(16).substring(2, 10)}`,

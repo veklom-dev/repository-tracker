@@ -1,0 +1,87 @@
+{
+  "package_name": "VEKLOM CapabilityOS: Independent Verification Package",
+  "schema_version": "1.0",
+  "generated_at_utc": "2026-12-29T23:33:11.713Z",
+  "positioning": "VEKLOM CapabilityOS provides a governed execution and evidence layer for autonomous agents, with locally demonstrated authorization enforcement across browser, repository, and MCP operations. Independent Windows and hardware-backed verification remain in progress.",
+  "git_commit_sha": "7083ffa0c153697daad1343b1f462e04ae84967f",
+  "working_tree_clean": false,
+  "environment": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "node_version": "v22.23.5",
+    "hostname_redacted": true
+  },
+  "evidence_status": {
+    "unified_receipt_v11_schema": "LOCAL_VERIFIED",
+    "cryptographic_authorization_p256": "LOCAL_VERIFIED_SOFTWARE_KEY",
+    "three_surface_live_e2e_enforcement": "LOCAL_VERIFIED",
+    "cross_machine_replay_rejection": "LOCAL_VERIFIED_SOFTWARE_KEY",
+    "clean_windows_ci_execution": "PENDING_GITHUB_AUTH",
+    "azure_vtpm_key_custody": "PENDING_AZURE_AUTH",
+    "physical_tpm_attestation": "NOT_DEMONSTRATED",
+    "independent_third_party_reproduction": "PENDING"
+  },
+  "limitations": [
+    "Does not identify anonymous external machines cloning public GitHub repositories.",
+    "Local demos use key_backing=SOFTWARE_KEY; ECDSA P-256 is CNG/TPM-compatible but not yet hardware-bound.",
+    "Azure vTPM verification is distinct from independently controlled physical TPM attestation.",
+    "Hash chaining provides tamper evidence against modification when a trusted chain head is preserved, not proof of pre-ingestion truthfulness.",
+    "Local process containment cannot revoke repository data already transferred."
+  ],
+  "reviewer_commands": [
+    "npm ci",
+    "npx tsx scripts/verify-core.ts",
+    "npx tsx scripts/demo-verified-repo-access.ts",
+    "npx tsx scripts/verify-unified-receipts.ts",
+    "npx tsx scripts/e2e-live-three-surface.ts",
+    "npm run lint",
+    "npm run build"
+  ],
+  "artifacts": [
+    {
+      "path": "src/server/ledger.ts",
+      "sha256": "1bb0c019b5da7e0d5539fbf75e1bc89eb40779f4d3b485fcc33ed4c5bd7dba5a"
+    },
+    {
+      "path": "src/server/x402.ts",
+      "sha256": "a8a0faaabc1e8e43e7eb9adb911b30fa9a1d9e03658e930e6cbbc739fe4dbc37"
+    },
+    {
+      "path": "src/server/receipt.ts",
+      "sha256": "3770ebdf9a50a3fdc72afa0fe3b0bc33b34026adeeb038ec715aaf5c31c0022a"
+    },
+    {
+      "path": "scripts/verify-core.ts",
+      "sha256": "48509ef067df9c22d01206836523ea06a22c59e58d6871124bff1eacb2d77205"
+    },
+    {
+      "path": "scripts/demo-verified-repo-access.ts",
+      "sha256": "8f96dd8ffe9e4b8b78e8278bd9ef5ab5806d88713c4ccf72ebba8992ef28f94a"
+    },
+    {
+      "path": "scripts/verify-unified-receipts.ts",
+      "sha256": "54ab836c4c8392ff628908b6999da86219cce194d31bf3f41ca15879ae856e52"
+    },
+    {
+      "path": "scripts/e2e-live-three-surface.ts",
+      "sha256": "56855c21ccbda0cbb2cd38fe0823330623d0edc5507b7ff6ee3ca840e4d5589c"
+    },
+    {
+      "path": ".github/workflows/verify-capabilityos.yml",
+      "sha256": "7d90377298541c7e94aee678c85d3f0b7a6ef11030f60bfe56bddf6205d8ac6b"
+    },
+    {
+      "path": "scripts/setup-azure-vtpm-runner.ps1",
+      "sha256": "6b4c3aa677fa9a58446a47c48dc4fe14a9b8da6c22899c36808bffa756ea2c94"
+    },
+    {
+      "path": "dist/server.cjs",
+      "sha256": "5c9f253149d6f8c56ae768f062f82cba043916cfd9da29c5a3afaa8007fa7fe8"
+    },
+    {
+      "path": "dist/index.html",
+      "sha256": "107011d72fa3e687b68869193be93151e8d8bd665e2b811635bb42363e6052e2"
+    }
+  ]
+}

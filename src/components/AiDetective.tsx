@@ -197,7 +197,7 @@ export default function AiDetective() {
                   type="text"
                   value={githubUrl}
                   onChange={(e) => setGithubUrl(e.target.value)}
-                  placeholder="e.g. https://github.com/reprewindai-dev/veklom-frontend"
+                  placeholder="e.g. https://github.com/veklom-dev/veklom-frontend"
                   className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-200 font-mono outline-none focus:border-cyan-500"
                 />
               </div>

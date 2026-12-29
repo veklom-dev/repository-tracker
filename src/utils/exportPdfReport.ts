@@ -62,7 +62,7 @@ export function generateAuditPdfReport(data: AuditReportData): void {
   doc.setFontSize(9);
   doc.setTextColor(71, 85, 105);
   
-  doc.text(`Target Repository: ${data.repositoryUrl || 'https://github.com/reprewindai-dev/veklom-frontend'}`, 18, y + 15);
+  doc.text(`Target Repository: ${data.repositoryUrl || 'https://github.com/veklom-dev/veklom-frontend'}`, 18, y + 15);
   doc.text(`Governed Capability Endpoint: /git-upload-pack`, 18, y + 21);
   doc.text(`x402 Protocol Enforced: ${data.isGatewayEnforced ? 'YES (100% Active Lockdown)' : 'BENCHMARK SCOPE'}`, 18, y + 27);
 
@@ -179,7 +179,7 @@ export function generateAuditPdfReport(data: AuditReportData): void {
   doc.setFontSize(7.5);
   doc.setTextColor(71, 85, 105);
   doc.text(`Merkle Root Hash: ${merkleRoot}`, 18, y + 11);
-  doc.text(`Ops Command Repo: https://github.com/reprewindai-dev/veklom-ops-command`, 18, y + 16);
+  doc.text(`Ops Command Repo: https://github.com/veklom-dev/veklom-ops-command`, 18, y + 16);
 
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(5, 150, 105);

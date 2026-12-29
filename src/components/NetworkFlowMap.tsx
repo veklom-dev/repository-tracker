@@ -167,7 +167,7 @@ const NetworkFlowMap = React.memo(function NetworkFlowMap({ machines, meteringEv
         icon: GitBranch,
         color: '#22d3ee',
         category: 'React 18 + Vite Web Client',
-        details: { owner: 'reprewindai-dev', clones: 19593, unique_cloners: 664, leak_est: '$783.72' }
+        details: { owner: 'veklom-dev', clones: 19593, unique_cloners: 664, leak_est: '$783.72' }
       },
       {
         id: 'repo_backend',
@@ -179,7 +179,7 @@ const NetworkFlowMap = React.memo(function NetworkFlowMap({ machines, meteringEv
         icon: Server,
         color: '#10b981',
         category: 'Node.js ESM REST Engine',
-        details: { owner: 'reprewindai-dev', clones: 6631, unique_cloners: 817, leak_est: '$265.24' }
+        details: { owner: 'veklom-dev', clones: 6631, unique_cloners: 817, leak_est: '$265.24' }
       }
     ];
 

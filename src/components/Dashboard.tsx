@@ -52,7 +52,7 @@ const Dashboard = React.memo(function Dashboard({
   
   // Data Tenancy Mode: 'global_benchmark' (default for unauthenticated public visitors) vs 'connected_repo' (user's active keys)
   const [dataScope, setDataScope] = useState<'global_benchmark' | 'connected_repo'>('global_benchmark');
-  const [userRepoUrl, setUserRepoUrl] = useState<string>('https://github.com/reprewindai-dev/veklom-frontend');
+  const [userRepoUrl, setUserRepoUrl] = useState<string>('https://github.com/veklom-dev/veklom-frontend');
   const [userToken, setUserToken] = useState<string>('');
   const [isConnected, setIsConnected] = useState<boolean>(false);
 

@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Persistent forensic ledger runtime data
+data/

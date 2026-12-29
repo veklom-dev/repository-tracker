@@ -15,8 +15,12 @@ import { GoogleGenAI } from "@google/genai";
 
 import { MachineIdentity, MeteringEvent, TelemetryLog } from "./src/types.js";
 import { CAPABILITIES } from "./src/data.js";
+import { ForensicLedger } from "./src/server/ledger.js";
+import { issueSignedPassport, verifySignedPassport } from "./src/server/x402.js";
 
 dotenv.config();
+
+const ledger = new ForensicLedger();
 
 const app = express();
 // 🛡️ Sentinel: Remove X-Powered-By header to prevent information leakage
@@ -62,6 +66,7 @@ function emitTelemetry(type: TelemetryLog['type'], payload: any) {
   if (TELEMETRY_BUS.length > 500) {
     TELEMETRY_BUS.pop();
   }
+  ledger.append(type, payload);
 }
 
 // Seed Database with some realistic initial M2M activity
@@ -275,6 +280,23 @@ app.get("/api/telemetry/bus", (req, res) => {
   res.json(TELEMETRY_BUS);
 });
 
+// 6b. Verify persistent SHA-256 hash-chained forensic ledger
+app.get("/api/ledger/verify", (req, res) => {
+  const verification = ledger.verifyChain();
+  res.status(verification.valid ? 200 : 500).json({
+    ...verification,
+    stats: ledger.stats(),
+  });
+});
+
+app.get("/api/ledger/entries", (req, res) => {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 500);
+  res.json({
+    stats: ledger.stats(),
+    entries: ledger.list(limit),
+  });
+});
+
 // 7. Value Boundary Gateway - Governed Execution Portal
 app.post("/api/gateway/:capability", (req, res) => {
   const capability = req.params.capability;
@@ -411,23 +433,49 @@ app.post("/api/x402/verify-passport", (req, res) => {
     });
   }
 
-  // Parse and verify payment
+  // Parse and cryptographically verify x402 passport (fail-closed)
   try {
-    let paymentObj = typeof paymentHeader === "string" ? JSON.parse(Buffer.from(paymentHeader, "base64").toString("utf-8")) : paymentHeader;
-    
-    // Generate transaction proof in Gnomledger
-    const txHash = `x402_tx_${crypto.randomBytes(16).toString("hex")}`;
-    const ledgerAnchor = `gnom_anchor_${crypto.randomBytes(12).toString("hex")}`;
+    const parsedPassport =
+      typeof passportHeader === "string"
+        ? JSON.parse(Buffer.from(passportHeader, "base64").toString("utf-8"))
+        : passportHeader ||
+          (typeof paymentHeader === "string"
+            ? JSON.parse(Buffer.from(paymentHeader, "base64").toString("utf-8"))
+            : paymentHeader);
 
-    // Record in memory DB
+    const verification = verifySignedPassport(parsedPassport);
+    if (!verification.valid || !verification.claims) {
+      ledger.append("x402.rejected", {
+        reason: verification.reason || "Invalid x402 passport",
+        ip: req.ip,
+      });
+      return res.status(403).json({
+        error: "x402 Passport Rejected (Fail-Closed)",
+        protocol: "x402",
+        verified: false,
+        reason: verification.reason,
+      });
+    }
+
+    const txHash = `x402_tx_${crypto.randomBytes(16).toString("hex")}`;
+    const ledgerEntry = ledger.append("x402.verified", {
+      client_id: verification.claims.client_id,
+      repository: verification.claims.repository,
+      public_key_fingerprint: verification.public_key_fingerprint,
+      tx_hash: txHash,
+      amount_usd: 0.002,
+    });
+    const ledgerAnchor = ledgerEntry.hash;
+
+    // Record in memory DB for dashboard view
     METERING_DB.unshift({
       event_id: `evt_${crypto.randomBytes(8).toString("hex")}`,
       execution_id: `exec_${crypto.randomBytes(8).toString("hex")}`,
-      installation_id: paymentObj.client_id || "inst_x402_passport",
+      installation_id: verification.claims.client_id,
       workspace_id: "ws_git_clone_interceptor",
       capability: "git-upload-pack",
-      timestamp: new Date().toISOString(),
-      inputs_hash: crypto.createHash("sha256").update(JSON.stringify(paymentObj)).digest("hex").substring(0, 16),
+      timestamp: ledgerEntry.timestamp,
+      inputs_hash: crypto.createHash("sha256").update(JSON.stringify(verification.claims)).digest("hex").substring(0, 16),
       outputs_hash: crypto.createHash("sha256").update(txHash).digest("hex").substring(0, 16),
       billing: {
         units: 1,
@@ -448,42 +496,36 @@ app.post("/api/x402/verify-passport", (req, res) => {
       settled: true,
       transaction_hash: txHash,
       ledger_anchor: ledgerAnchor,
+      ledger_seq: ledgerEntry.seq,
       amount_debited_usd: 0.002,
       passport_valid: true,
-      message: "x402 Micro-settlement verified. Git upload pack pipeline unlocked."
+      public_key_fingerprint: verification.public_key_fingerprint,
+      message: "ECDSA secp256k1 Machine Passport verified and anchored to hash-chained ledger."
     });
-  } catch (err) {
-    return res.status(400).json({ error: "Invalid x402 payment header payload." });
+  } catch {
+    return res.status(400).json({ error: "Invalid x402 passport/payment header encoding." });
   }
 });
 
 // 9. Batch ECDSA Machine Passport Generator for veklom-ops-command
 app.post("/api/ops/issue-passports", async (req, res) => {
-  const { count = 1481, repository = "reprewindai-dev/veklom-frontend" } = req.body;
+  const { count = 1, repository = "veklom-dev/veklom-frontend" } = req.body;
+  const sampleCount = Math.min(Math.max(Number(count) || 1, 1), 25);
 
   const issuedPassports = [];
-  const sampleCount = Math.min(count, 50); // generate top 50 in full detail for performance
-
-  const generateKeyPairAsync = util.promisify(crypto.generateKeyPair);
-
   for (let i = 0; i < sampleCount; i++) {
-    // 🛡️ Sentinel: Use async generateKeyPair to prevent blocking the Node.js Event Loop (DoS risk)
-    const { publicKey, privateKey } = await generateKeyPairAsync("ec", {
-      namedCurve: "secp256k1",
-      publicKeyEncoding: { type: "spki", format: "pem" },
-      privateKeyEncoding: { type: "pkcs8", format: "pem" }
-    });
-
-    const clientId = `m2m_client_${crypto.randomBytes(6).toString("hex")}`;
-    const pubKeyHash = crypto.createHash("sha256").update(publicKey).digest("hex").substring(0, 32);
+    const signed = issueSignedPassport(repository);
+    const encodedToken = Buffer.from(JSON.stringify(signed), "utf-8").toString("base64");
+    const pubKeyHash = crypto.createHash("sha256").update(signed.public_key_pem).digest("hex").substring(0, 32);
 
     issuedPassports.push({
-      client_id: clientId,
-      repository,
-      algorithm: "ECDSA_SECP256K1",
+      client_id: signed.claims.client_id,
+      repository: signed.claims.repository,
+      algorithm: signed.claims.algorithm,
       public_key_hash: `0x${pubKeyHash}`,
-      passport_token: `x402_pass_${Buffer.from(JSON.stringify({ id: clientId, pub: pubKeyHash, exp: Date.now() + 31536000000 })).toString("base64")}`,
-      created_at: new Date().toISOString()
+      passport_token: encodedToken,
+      signed_passport: signed,
+      created_at: signed.claims.issued_at
     });
   }
 
@@ -491,11 +533,11 @@ app.post("/api/ops/issue-passports", async (req, res) => {
     success: true,
     repository,
     total_requested: count,
-    total_issued: count,
-    active_passports_count: count,
+    total_issued: issuedPassports.length,
+    active_passports_count: issuedPassports.length,
     sample_issued_passports: issuedPassports,
-    ops_repo: "https://github.com/reprewindai-dev/veklom-ops-command",
-    instructions: "Run 'npx veklom-ops-command enforce' in your ops pipeline to bind these passports to your reverse proxy."
+    ops_repo: "https://github.com/veklom-dev/veklom-ops-command",
+    instructions: "Pass 'passport_token' as the 'x-402-passport' header to /api/x402/verify-passport."
   });
 });
 
@@ -504,7 +546,7 @@ app.get("/api/ops/x402-interceptor-script", (req, res) => {
   const scriptContent = `#!/usr/bin/env node
 /**
  * VEKLOM OPS COMMAND - REAL x402 GATEWAY INTERCEPTOR
- * Repository: https://github.com/reprewindai-dev/veklom-ops-command
+ * Repository: https://github.com/veklom-dev/veklom-ops-command
  * Target: /git-upload-pack & /git-receive-pack
  * Protocol: x402 HTTP 402 Payment Required & ECDSA secp256k1 Machine Passports
  */
@@ -536,7 +578,7 @@ app.use(async (req, res, next) => {
         protocol: "x402",
         message: "Automated git clone on /git-upload-pack requires an x402 Machine Passport or $0.002 settlement.",
         passport_endpoint: "https://veklom.com/api/identity/register",
-        ops_command_repo: "https://github.com/reprewindai-dev/veklom-ops-command"
+        ops_command_repo: "https://github.com/veklom-dev/veklom-ops-command"
       });
     }
 
@@ -551,7 +593,7 @@ app.all('*', (req, res) => {
 
 app.listen(PORT, () => {
   console.log(\`[VEKLOM x402 GATEWAY] Active and listening on port \${PORT}\`);
-  console.log(\`[VEKLOM x402 GATEWAY] Bound to https://github.com/reprewindai-dev/veklom-ops-command\`);
+  console.log(\`[VEKLOM x402 GATEWAY] Bound to https://github.com/veklom-dev/veklom-ops-command\`);
 });
 `;
 
