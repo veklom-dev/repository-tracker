@@ -7,39 +7,69 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   verify-windows:
     name: Independent Windows Verification
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Probe Windows CNG Providers (informational — TPM not required for software-key tests)
-        shell: pwsh
-        run: |
-          certutil -csplist | Select-String -Pattern "Platform Crypto|Software Key" -Context 0,1
-          Write-Host "certutil exit code: $LASTEXITCODE"
-          exit 0
-
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=low
       - name: Verify Core Ledger & x402 Crypto
-        run: npx tsx scripts/verify-core.ts
-
+        run: npx --no-install tsx scripts/verify-core.ts
       - name: Verify 5-Step Verified Repository Access Demo
-        run: npx tsx scripts/demo-verified-repo-access.ts
-
+        run: npx --no-install tsx scripts/demo-verified-repo-access.ts
       - name: Verify Unified CapabilityReceipt v1.1 & Tamper Suite
-        run: npx tsx scripts/verify-unified-receipts.ts
-
+        run: npx --no-install tsx scripts/verify-unified-receipts.ts
       - name: TypeScript Type Check
         run: npm run lint
-
       - name: Production Build
         run: npm run build
+      - name: Bind evidence to the clean checkout
+        run: npx --no-install tsx scripts/generate-verification-manifest.ts
+        env:
+          SOFTWARE_CHECKS_PASSED: 'true'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-software-${{ github.sha }}-${{ github.run_attempt }}
+          path: verification-manifest.json
+          if-no-files-found: error
+
+  tpm-inventory:
+    name: TPM availability inventory (no attestation)
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report TPM readiness separately
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $providers = & certutil.exe -csplist 2>&1
+          $providerExit = $LASTEXITCODE
+          $providers | Select-String -Pattern "Platform Crypto|Software Key" -Context 0,1
+          Write-Host "certutil exit code: $providerExit"
+          if ($providerExit -ne 0) { Write-Warning "CNG enumeration incomplete" }
+          $state = 'UNKNOWN'
+          try {
+            $tpm = Get-Tpm -ErrorAction Stop
+            if ($null -ne $tpm) {
+              $state = if (!$tpm.TpmPresent) { 'ABSENT' } elseif (!$tpm.TpmReady) { 'NOT_READY' } else { 'READY' }
+            }
+          } catch {
+            Write-Warning "TPM inventory unavailable ($($_.Exception.GetType().Name))"
+          }
+          "TPM inventory on this separate runner: $state. Hardware-backed signing and attestation remain unverified." >> $env:GITHUB_STEP_SUMMARY
+          Write-Host "TPM inventory: $state"
+          if ($state -ne 'READY') { Write-Warning "TPM qualification unavailable" }
+

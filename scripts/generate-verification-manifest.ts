@@ -11,30 +11,24 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 
-function sha256File(relPath: string): string | null {
-  const full = path.join(process.cwd(), relPath);
-  if (!fs.existsSync(full)) return null;
-  const buf = fs.readFileSync(full);
-  return crypto.createHash("sha256").update(buf).digest("hex");
+const sha = execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
+const dirty = execSync("git status --porcelain --untracked-files=all", { encoding: "utf8" }).trim();
+if (dirty) throw new Error("Generate evidence from a clean checkout");
+if (process.env.GITHUB_SHA && process.env.GITHUB_SHA !== sha) {
+  throw new Error("The checkout does not match the workflow SHA");
 }
+const verified = process.env.GITHUB_ACTIONS === "true" &&
+  process.platform === "win32" && process.env.GITHUB_SHA === sha &&
+  process.env.SOFTWARE_CHECKS_PASSED === "true";
 
-function getGitSha(): string {
-  try {
-    return execSync("git rev-parse HEAD", { encoding: "utf-8" }).trim();
-  } catch {
-    return "unknown";
-  }
-}
-
-function isWorkingTreeClean(): boolean {
-  try {
-    return execSync("git status --porcelain", { encoding: "utf-8" }).trim().length === 0;
-  } catch {
-    return false;
-  }
+function sha256File(relPath: string): string {
+  return crypto.createHash("sha256").update(fs.readFileSync(relPath)).digest("hex");
 }
 
 const artifactPaths = [
+  "package.json",
+  "package-lock.json",
+  "scripts/generate-verification-manifest.ts",
   "src/server/ledger.ts",
   "src/server/x402.ts",
   "src/server/receipt.ts",
@@ -44,9 +38,14 @@ const artifactPaths = [
   "scripts/e2e-live-three-surface.ts",
   ".github/workflows/verify-capabilityos.yml",
   "scripts/setup-azure-vtpm-runner.ps1",
-  "dist/server.cjs",
-  "dist/index.html",
+  ...fs.readdirSync("dist", {recursive: true, encoding: "utf8"})
+    .map(file => "dist/" + file.split(path.sep).join("/"))
+    .filter(file => fs.statSync(file).isFile()).sort(),
 ];
+
+for (const required of ["dist/index.html", "dist/server.cjs"]) {
+  if (!artifactPaths.includes(required)) throw new Error("Missing " + required);
+}
 
 const artifacts = artifactPaths.map((p) => ({
   path: p,
@@ -55,12 +54,13 @@ const artifacts = artifactPaths.map((p) => ({
 
 const manifest = {
   package_name: "VEKLOM CapabilityOS: Independent Verification Package",
-  schema_version: "1.0",
+  schema_version: "1.1",
   generated_at_utc: new Date().toISOString(),
-  positioning:
-    "VEKLOM CapabilityOS provides a governed execution and evidence layer for autonomous agents, with locally demonstrated authorization enforcement across browser, repository, and MCP operations. Independent Windows and hardware-backed verification remain in progress.",
-  git_commit_sha: getGitSha(),
-  working_tree_clean: isWorkingTreeClean(),
+  git_commit_sha: sha,
+  working_tree_clean: true,
+  run_id: process.env.GITHUB_RUN_ID ?? null,
+  run_attempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
+  repository: process.env.GITHUB_REPOSITORY ?? null,
   environment: {
     platform: os.platform(),
     release: os.release(),
@@ -69,14 +69,12 @@ const manifest = {
     hostname_redacted: true,
   },
   evidence_status: {
-    unified_receipt_v11_schema: "LOCAL_VERIFIED",
-    cryptographic_authorization_p256: "LOCAL_VERIFIED_SOFTWARE_KEY",
-    three_surface_live_e2e_enforcement: "LOCAL_VERIFIED",
-    cross_machine_replay_rejection: "LOCAL_VERIFIED_SOFTWARE_KEY",
-    clean_windows_ci_execution: "PENDING_GITHUB_AUTH",
-    azure_vtpm_key_custody: "PENDING_AZURE_AUTH",
+    windows_software_checks: verified ? "PASSED" : "NOT_VERIFIED",
+    key_backing: "SOFTWARE_KEY",
     physical_tpm_attestation: "NOT_DEMONSTRATED",
-    independent_third_party_reproduction: "PENDING",
+    azure_vtpm_key_custody: "NOT_DEMONSTRATED",
+    three_surface_live_e2e_enforcement: "NOT_RUN",
+    independent_third_party_reproduction: "NOT_VERIFIED",
   },
   limitations: [
     "Does not identify anonymous external machines cloning public GitHub repositories.",
@@ -87,10 +85,10 @@ const manifest = {
   ],
   reviewer_commands: [
     "npm ci",
+    "npm audit --audit-level=low",
     "npx tsx scripts/verify-core.ts",
     "npx tsx scripts/demo-verified-repo-access.ts",
     "npx tsx scripts/verify-unified-receipts.ts",
-    "npx tsx scripts/e2e-live-three-surface.ts",
     "npm run lint",
     "npm run build",
   ],

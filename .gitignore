@@ -9,3 +9,5 @@ coverage/
 
 # Persistent forensic ledger runtime data
 data/
+
+/verification-manifest.json

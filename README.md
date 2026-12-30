@@ -28,3 +28,9 @@ npx tsx scripts/demo-verified-repo-access.ts
 npm run lint
 npm run build
 ```
+
+## Windows verification evidence
+
+Use the Windows software job and its uploaded manifest for the exact commit and run attempt. The separate TPM inventory runs on another hosted runner. An inventory success means the probe completed. Hardware-backed signing and physical TPM attestation remain unverified even when a device reports ready.
+
+After a fresh build in a clean checkout, run `npx --no-install tsx scripts/generate-verification-manifest.ts` for a local hash inventory. Local generation leaves Windows verification unconfirmed. The generated file is excluded from Git so it cannot identify an earlier commit as the current build.
