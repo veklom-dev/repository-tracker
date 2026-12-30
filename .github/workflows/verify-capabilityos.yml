@@ -22,10 +22,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Probe Windows CNG Providers
+      - name: Probe Windows CNG Providers (informational — TPM not required for software-key tests)
         shell: pwsh
         run: |
           certutil -csplist | Select-String -Pattern "Platform Crypto|Software Key" -Context 0,1
+          Write-Host "certutil exit code: $LASTEXITCODE"
+          exit 0
 
       - name: Verify Core Ledger & x402 Crypto
         run: npx tsx scripts/verify-core.ts
