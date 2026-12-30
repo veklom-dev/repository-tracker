@@ -72,4 +72,9 @@ jobs:
           "TPM inventory on this separate runner: $state. Hardware-backed signing and attestation remain unverified." >> $env:GITHUB_STEP_SUMMARY
           Write-Host "TPM inventory: $state"
           if ($state -ne 'READY') { Write-Warning "TPM qualification unavailable" }
-
+          # Only NTE_DEVICE_NOT_READY with matching TPM inventory is expected.
+          # Avoid inheriting certutil's stale exit status from the pwsh wrapper.
+          if ($providerExit -ne 0 -and !($providerExit -eq -2146893776 -and $state -in @('ABSENT','NOT_READY'))) {
+            throw "Unexpected CNG provider enumeration failure: $providerExit"
+          }
+          exit 0
